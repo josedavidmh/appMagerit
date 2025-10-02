@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Evaluador de Riesgos - Metodología MAGERIT</title>
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --muted:#6b7280; --accent:#0f172a;
+      --green:#10b981; --yellow:#f59e0b; --red:#ef4444; --orange:#fb923c;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--accent);padding:20px}
+    h1{font-size:1.4rem;margin:0 0 8px}
+    .container{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:420px 1fr;gap:20px}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    label{display:block;font-size:0.85rem;color:var(--muted);margin-bottom:6px}
+    input[type=text], textarea, select{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef;background:#fff}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    button{background:#0ea5a4;color:white;padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+    .small{font-size:0.85rem}
+    .list{margin-top:12px;max-height:280px;overflow:auto}
+    .risk-item{padding:8px;border-radius:8px;border:1px solid #eef2ff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+    .controls{display:flex;gap:8px}
+    canvas{width:100%;height:520px;border-radius:8px;background:linear-gradient(180deg,#fff,#f8fafc);display:block}
+    .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .legend .box{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #f0f0f0}
+    .dot{width:14px;height:14px;border-radius:4px}
+    .actions{display:flex;gap:8px;margin-top:12px}
+    .export{background:#111827}
+    footer{margin-top:14px;color:var(--muted);font-size:0.85rem}
+    @media(max-width:900px){.container{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <h1>Evaluador de Riesgos — MAGERIT</h1>
+  <div class="container">
+    <div class="card">
+      <div>
+        <label>Nombre del riesgo</label>
+        <input id="riskName" type="text" placeholder="Ej: Incendio en almacén" />
+      </div>
+      <div style="margin-top:10px">
+        <label>Descripción</label>
+        <textarea id="riskDesc" rows="3" placeholder="Breve descripción del riesgo"></textarea>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>Probabilidad (1-5)</label>
+          <select id="probability">
+            <option value="1">1 - Muy baja</option>
+            <option value="2">2 - Baja</option>
+            <option value="3">3 - Moderada</option>
+            <option value="4">4 - Alta</option>
+            <option value="5">5 - Muy alta</option>
+          </select>
+        </div>
+        <div>
+          <label>Impacto (1-5)</label>
+          <select id="impact">
+            <option value="1">1 - Insignificante</option>
+            <option value="2">2 - Menor</option>
+            <option value="3">3 - Moderado</option>
+            <option value="4">4 - Mayor</option>
+            <option value="5">5 - Catastrófico</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label>Exposición (opcional)</label>
+          <select id="exposure">
+            <option value="1">1 - Muy baja</option>
+            <option value="2">2 - Baja</option>
+            <option value="3">3 - Media</option>
+            <option value="4">4 - Alta</option>
+            <option value="5">5 - Muy alta</option>
+          </select>
+        </div>
+        <div>
+          <label>Responsable</label>
+          <input id="owner" type="text" placeholder="Nombre del responsable" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="addRisk">Agregar riesgo</button>
+        <button id="updateRisk" style="display:none">Actualizar</button>
+        <button id="clearForm" type="button">Limpiar</button>
+      </div>
+
+      <div class="list" id="riskList" aria-live="polite" style="margin-top:12px">
+        <!-- items -->
+      </div>
+
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="saveLocal">Guardar en localStorage</button>
+        <button id="loadLocal">Cargar desde localStorage</button>
+        <button id="clearLocal">Borrar localStorage</button>
+        <button id="exportJson">Exportar JSON</button>
+      </div>
+
+      <footer>
+        Guardado temporal en localStorage. Usa 'Exportar JSON' para descargar los riesgos. Puedes imprimir el informe desde la vista de informe.
+      </footer>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <strong>Matriz de Riesgos (Probabilidad x Impacto)</strong>
+          <div class="small" style="color:var(--muted)">Haz click en un punto para ver detalles o arrastra para mover (edita el riesgo desde la lista).</div>
+        </div>
+        <div class="controls">
+          <button id="generateReport">Generar Informe</button>
+          <button id="downloadReport" class="export">Descargar Informe</button>
+        </div>
+      </div>
+
+      <canvas id="matrixCanvas" width="700" height="520"></canvas>
+
+      <div class="legend">
+        <div class="box"><div class="dot" style="background:rgba(16,185,129,0.9)"></div><div class="small">Bajo</div></div>
+        <div class="box"><div class="dot" style="background:rgba(251,146,60,0.95)"></div><div class="small">Moderado</div></div>
+        <div class="box"><div class="dot" style="background:rgba(245,158,11,0.95)"></div><div class="small">Alto</div></div>
+        <div class="box"><div class="dot" style="background:rgba(239,68,68,0.95)"></div><div class="small">Crítico</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Report modal / area hidden for printing -->
+  <div id="reportArea" style="display:none"></div>
+
+  <script>
+    // Simple MAGETIR-like app
+    const state = { risks: [], editingId: null };
+    const el = (id) => document.getElementById(id);
+
+    function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+    function resetForm(){
+      el('riskName').value=''; el('riskDesc').value=''; el('probability').value='3'; el('impact').value='3'; el('exposure').value='3'; el('owner').value='';
+      state.editingId = null; el('addRisk').style.display='inline-block'; el('updateRisk').style.display='none';
+    }
+
+    function addRiskFromForm(){
+      const r = {
+        id: uid(),
+        name: el('riskName').value.trim() || 'Sin nombre',
+        desc: el('riskDesc').value.trim(),
+        p: Number(el('probability').value),
+        i: Number(el('impact').value),
+        e: Number(el('exposure').value),
+        owner: el('owner').value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      state.risks.push(r); renderList(); drawMatrix(); resetForm();
+    }
+
+    function renderList(){
+      const list = el('riskList'); list.innerHTML='';
+      state.risks.forEach(r=>{
+        const div = document.createElement('div'); div.className='risk-item';
+        const left = document.createElement('div'); left.innerHTML=`<strong>${escapeHtml(r.name)}</strong><div class="small">P:${r.p} I:${r.i} E:${r.e} — ${escapeHtml(r.owner||'--')}</div>`;
+        const right = document.createElement('div');
+        right.innerHTML = `<div style="display:flex;gap:6px"><button data-id="${r.id}" class="viewBtn">Ver</button><button data-id="${r.id}" class="editBtn">Editar</button><button data-id="${r.id}" class="delBtn">Eliminar</button></div>`;
+        div.appendChild(left); div.appendChild(right); list.appendChild(div);
+      });
+      // attach events
+      list.querySelectorAll('.delBtn').forEach(b=>b.onclick=()=>{ if(confirm('Eliminar riesgo?')){ state.risks = state.risks.filter(rr=>rr.id!==b.dataset.id); renderList(); drawMatrix(); }});
+      list.querySelectorAll('.editBtn').forEach(b=>b.onclick=()=>{ const r = state.risks.find(rr=>rr.id===b.dataset.id); if(r){ loadIntoForm(r); }});
+      list.querySelectorAll('.viewBtn').forEach(b=>b.onclick=()=>{ const r = state.risks.find(rr=>rr.id===b.dataset.id); if(r){ alert(viewRiskText(r)); } });
+    }
+
+    function loadIntoForm(r){
+      el('riskName').value=r.name; el('riskDesc').value=r.desc; el('probability').value=r.p; el('impact').value=r.i; el('exposure').value=r.e; el('owner').value=r.owner||'';
+      state.editingId = r.id; el('addRisk').style.display='none'; el('updateRisk').style.display='inline-block';
+    }
+
+    function updateRiskFromForm(){
+      const r = state.risks.find(rr=>rr.id===state.editingId); if(!r) return resetForm();
+      r.name = el('riskName').value.trim() || 'Sin nombre'; r.desc = el('riskDesc').value.trim(); r.p = Number(el('probability').value); r.i = Number(el('impact').value); r.e = Number(el('exposure').value); r.owner = el('owner').value.trim();
+      renderList(); drawMatrix(); resetForm();
+    }
+
+    function viewRiskText(r){
+      return `${r.name}\nResponsable: ${r.owner || '--'}\nProbabilidad: ${r.p}\nImpacto: ${r.i}\nExposición: ${r.e}\nCreado: ${new Date(r.createdAt).toLocaleString() }\n\nDescripción:\n${r.desc}`;
+    }
+
+    // localStorage helpers
+    const STORAGE_KEY = 'magetir_risks_v1';
+    function saveToLocal(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state.risks)); alert('Guardado en localStorage'); }
+    function loadFromLocal(){ const j = localStorage.getItem(STORAGE_KEY); if(!j){ alert('No hay datos guardados'); return;} try{ state.risks = JSON.parse(j); renderList(); drawMatrix(); alert('Cargado desde localStorage'); }catch(e){alert('Error al cargar datos') }}
+    function clearLocal(){ if(confirm('Borrar datos guardados en localStorage?')){ localStorage.removeItem(STORAGE_KEY); state.risks=[]; renderList(); drawMatrix(); }}
+
+    // Export
+    function exportJson(){ const blob = new Blob([JSON.stringify(state.risks, null, 2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='risks_export.json'; a.click(); URL.revokeObjectURL(url); }
+
+    // Matrix drawing
+    const canvas = el('matrixCanvas'); const ctx = canvas.getContext('2d');
+    // internal coordinate mapping: columns = impact 1..5, rows = probability 1..5
+    function drawMatrix(){
+      const W = canvas.width; const H = canvas.height; ctx.clearRect(0,0,W,H);
+      // margins
+      const margin = 60; const gridW = W - margin*1.6; const gridH = H - margin*1.6; const originX = margin; const originY = margin/2;
+      // background zones (risk levels)
+      const cellW = gridW/5; const cellH = gridH/5;
+      // color matrix - we'll color by severity (p*i)
+      for(let py=0;py<5;py++){
+        for(let ix=0;ix<5;ix++){
+          const prob = 5-py; const imp = ix+1; const sev = prob*imp;
+          const x = originX + ix*cellW; const y = originY + py*cellH;
+          ctx.fillStyle = severityToColor(sev);
+          ctx.fillRect(x, y, cellW, cellH);
+        }
+      }
+      // grid lines
+      ctx.strokeStyle = '#e6eef8'; ctx.lineWidth=1;
+      for(let i=0;i<=5;i++){
+        ctx.beginPath(); ctx.moveTo(originX + i*cellW, originY); ctx.lineTo(originX + i*cellW, originY + gridH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(originX, originY + i*cellH); ctx.lineTo(originX + gridW, originY + i*cellH); ctx.stroke();
+      }
+      // labels
+      ctx.fillStyle='#0f172a'; ctx.font='14px system-ui'; ctx.textAlign='center';
+      // x labels (Impact)
+      for(let i=1;i<=5;i++){ ctx.fillText('I='+i, originX + (i-0.5)*cellW, originY + gridH + 20); }
+      // y labels (Probability) - top is 5
+      ctx.textAlign='right';
+      for(let p=5;p>=1;p--){ const pyIdx = 5-p; ctx.fillText('P='+p, originX - 10, originY + pyIdx*cellH + cellH/2 + 6); }
+
+      // draw points
+      state.risks.forEach(r=>{
+        const x = originX + (r.i - 0.5) * cellW;
+        const y = originY + (5 - r.p + 0.5 -1 +1) * cellH; // simplify
+        const y2 = originY + (5 - r.p + 0.5) * cellH;
+        const sev = r.p * r.i;
+        ctx.beginPath(); ctx.fillStyle = severityToColorPoint(sev); ctx.strokeStyle='#fff';
+        ctx.lineWidth=1; ctx.rect(x-6,y2-6,12,12); ctx.fill(); ctx.stroke();
+        // small label
+        ctx.fillStyle='#0f172a'; ctx.font='11px system-ui'; ctx.textAlign='left'; ctx.fillText(r.name, x+10, y2+4);
+      });
+
+      // title
+      ctx.textAlign='left'; ctx.font='12px system-ui'; ctx.fillStyle='#374151'; ctx.fillText('Matriz: Impacto (X) vs Probabilidad (Y)', originX, 18);
+    }
+
+    function severityToColor(sev){
+      // sev ranges 1..25; classify into 4 bands
+      if(sev >= 16) return 'rgba(239,68,68,0.18)'; // critical
+      if(sev >= 9) return 'rgba(245,158,11,0.16)'; // alto
+      if(sev >= 4) return 'rgba(251,146,60,0.12)'; // moderado
+      return 'rgba(16,185,129,0.08)'; // bajo
+    }
+    function severityToColorPoint(sev){ if(sev>=16) return 'rgba(239,68,68,0.95)'; if(sev>=9) return 'rgba(245,158,11,0.95)'; if(sev>=4) return 'rgba(251,146,60,0.95)'; return 'rgba(16,185,129,0.95)'; }
+
+    // simple click handler: detect nearest risk by box
+    canvas.addEventListener('click', (ev)=>{
+      const rect = canvas.getBoundingClientRect(); const x = ev.clientX - rect.left; const y = ev.clientY - rect.top;
+      const W = canvas.width, H = canvas.height; const margin = 60; const gridW = W - margin*1.6; const gridH = H - margin*1.6; const originX = margin; const originY = margin/2; const cellW = gridW/5; const cellH = gridH/5;
+      // find cell
+      const col = Math.floor((x - originX) / cellW); const row = Math.floor((y - originY) / cellH);
+      if(col<0||col>4||row<0||row>4) return;
+      // which probability and impact
+      const impact = col+1; const probability = 5 - row;
+      // find risks that match exact cell
+      const matches = state.risks.filter(r=>r.i===impact && r.p===probability);
+      if(matches.length===0){ alert('No hay riesgos exactamente en esa celda.'); return; }
+      // if multiple, show a simple list and option to edit
+      const txt = matches.map(m=>`- ${m.name} (Resp: ${m.owner||'--'}) \nID: ${m.id}`).join('\n\n');
+      alert('Riesgos en la celda: \n\n'+txt);
+    });
+
+    // Report generation: produce printable HTML
+    function generateReport(){
+      const now = new Date(); const title = `Informe de riesgos - MAGETIR (generado: ${now.toLocaleString()})`;
+      const risksHtml = state.risks.map(r=>{
+        const sev = r.p * r.i;
+        return `
+          <tr>
+            <td>${escapeHtml(r.name)}</td>
+            <td>${escapeHtml(r.owner||'--')}</td>
+            <td style="text-align:center">${r.p}</td>
+            <td style="text-align:center">${r.i}</td>
+            <td style="text-align:center">${r.e}</td>
+            <td style="text-align:center">${sev}</td>
+            <td>${escapeHtml(r.desc||'')}</td>
+          </tr>`;
+      }).join('\n');
+
+      const html = `
+        <html><head><meta charset="utf-8"><title>${title}</title>
+        <style>body{font-family:Arial,Helvetica,sans-serif;padding:20px;color:#111}<nobr>.small{color:#666;font-size:14px}</nobr>table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background:#f3f4f6}</style>
+        </head><body>
+        <h2>${title}</h2>
+        <p class="small">Resumen: ${state.risks.length} riesgos registrados.</p>
+        <table>
+          <thead><tr><th>Riesgo</th><th>Responsable</th><th>P</th><th>I</th><th>E</th><th>Severidad</th><th>Descripción</th></tr></thead>
+          <tbody>
+            ${risksHtml}
+          </tbody>
+        </table>
+        <p style="margin-top:18px;color:#555">Matriz: Impacto vs Probabilidad — bandas de severidad (Severidad = P × I)</p>
+        </body></html>
+      `;
+
+      const reportArea = el('reportArea'); reportArea.innerHTML = html; reportArea.style.display='block';
+      // open in new window for printing
+      const w = window.open('', '_blank'); w.document.write(html); w.document.close();
+    }
+
+    function downloadReport(){
+      const now = new Date(); const title = `Informe_riesgos_${now.toISOString().slice(0,19).replace(/[:T]/g,'_')}.html`;
+      const data = el('reportArea').innerHTML || '<p>No hay informe generado. Pulse "Generar Informe" primero.</p>';
+      const blob = new Blob([data], {type:'text/html'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=title; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // small helpers
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+
+    // bind events
+    el('addRisk').onclick = addRiskFromForm;
+    el('updateRisk').onclick = updateRiskFromForm;
+    el('clearForm').onclick = resetForm;
+    el('saveLocal').onclick = saveToLocal;
+    el('loadLocal').onclick = loadFromLocal;
+    el('clearLocal').onclick = clearLocal;
+    el('exportJson').onclick = exportJson;
+    el('generateReport').onclick = generateReport;
+    el('downloadReport').onclick = downloadReport;
+
+    // initial render
+    resetForm(); drawMatrix();
+
+    // make canvas crisp on high-dpi screens
+    (function hdpi(){
+      const dpr = window.devicePixelRatio || 1; const w = canvas.clientWidth; const h = canvas.clientHeight; canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); canvas.style.width = w+'px'; canvas.style.height = h+'px'; ctx.scale(dpr,dpr); drawMatrix(); })();
+
+  </script>
+</body>
+</html>
